@@ -38,6 +38,21 @@ def test_invalid_config_param(param):
         TransactionEmulator(dict_.serialize())
 
 
+def test_exotic_message_body():
+    library = Cell(begin_cell().store_uint(2, 8).store_bytes(b'\xab' * 32).end_cell().bits, [], 2)
+    address = Address((0, b'\x11' * 32))
+    info = InternalMsgInfo(True, True, False, address, address, CurrencyCollection(10 ** 9), 0, 0, 0, 0)
+    account = begin_cell().store_ref(begin_cell().store_bit(0).end_cell()).store_uint(0, 320).end_cell()
+
+    def message(body_in_ref):
+        return begin_cell().store_cell(info.serialize()).store_bit(0).store_bit(body_in_ref).store_ref(library).end_cell()
+
+    result = TransactionEmulator().emulate_transaction(account, message(1))
+    assert not result['success']
+    assert result['error'] == 'Message body is an exotic cell'
+    assert TransactionEmulator().emulate_transaction(account, message(0))['success']
+
+
 def test_trace_requests_library_once():
     library = Cell(begin_cell().store_uint(2, 8).store_bytes(b'\xab' * 32).end_cell().bits, [], 2)
     requests = []

@@ -1,7 +1,7 @@
 import typing
 
 from ..engine import EmulatorEngine
-from ..utils import cell_to_b64, check_config, check_ordinary_cell, DEFAULT_CONFIG_BOC
+from ..utils import cell_to_b64, check_config, check_ordinary_cell, has_exotic_body, DEFAULT_CONFIG_BOC
 
 from pytoniq_core import Cell, Slice
 
@@ -67,6 +67,8 @@ class TransactionEmulator:
     def raw_emulate_transaction(self, shard_account: Cell, message: Cell):
         check_ordinary_cell(shard_account, 'shard_account')
         check_ordinary_cell(message, 'message')
+        if has_exotic_body(message):
+            return {'success': False, 'error': 'Message body is an exotic cell', 'external_not_accepted': False}
         return self.engine.transaction_emulator_emulate_transaction(self.emulator, cell_to_b64(shard_account), cell_to_b64(message))
 
     @staticmethod

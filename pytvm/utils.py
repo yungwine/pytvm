@@ -1,7 +1,7 @@
 import base64
 from typing import Callable, Union
 
-from pytoniq_core import Cell, CellTypes, Slice
+from pytoniq_core import Cell, CellTypes, MessageAny, Slice
 from pytoniq_core.boc.hashmap.parse import deserialize_hml
 from pytoniq_core.crypto.crc import crc16
 
@@ -28,6 +28,20 @@ def check_ordinary_cell(cell: Union[Cell, bytes], name: str) -> None:
             return
     if cell.type_ != CellTypes.ordinary:
         raise ValueError(f'{name} must be an ordinary cell')
+
+
+def has_exotic_body(message: Union[Cell, bytes]) -> bool:
+    if not isinstance(message, Cell):
+        try:
+            message = b64_to_cell(message)
+        except Exception:
+            return False
+    if not message.refs or message.refs[-1].type_ == CellTypes.ordinary:
+        return False
+    try:
+        return MessageAny.deserialize(message.begin_parse()).body.type_ != CellTypes.ordinary
+    except Exception:
+        return True
 
 
 def _check_dict(
