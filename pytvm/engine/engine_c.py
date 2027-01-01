@@ -19,7 +19,7 @@ class EmulatorEngineC(EmulatorEngine):
         lib.transaction_emulator_set_unixtime.argtypes = [ctypes.c_void_p, ctypes.c_uint]
 
         lib.transaction_emulator_set_lt.restype = ctypes.c_bool
-        lib.transaction_emulator_set_lt.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        lib.transaction_emulator_set_lt.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
 
         lib.transaction_emulator_set_rand_seed.restype = ctypes.c_bool
         lib.transaction_emulator_set_rand_seed.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
@@ -58,13 +58,13 @@ class EmulatorEngineC(EmulatorEngine):
         lib.tvm_emulator_set_libraries.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
 
         lib.tvm_emulator_set_c7.restype = ctypes.c_bool
-        lib.tvm_emulator_set_c7.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_char_p, ctypes.c_char_p]
+        lib.tvm_emulator_set_c7.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint, ctypes.c_uint64, ctypes.c_char_p, ctypes.c_char_p]
 
         lib.tvm_emulator_set_prev_blocks_info.restype = ctypes.c_bool
         lib.tvm_emulator_set_prev_blocks_info.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
 
         lib.tvm_emulator_set_gas_limit.restype = ctypes.c_bool
-        lib.tvm_emulator_set_gas_limit.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.tvm_emulator_set_gas_limit.argtypes = [ctypes.c_void_p, ctypes.c_int64]
 
         lib.tvm_emulator_set_debug_enabled.restype = ctypes.c_bool
         lib.tvm_emulator_set_debug_enabled.argtypes = [ctypes.c_void_p, ctypes.c_bool]
@@ -76,7 +76,7 @@ class EmulatorEngineC(EmulatorEngine):
         lib.tvm_emulator_send_external_message.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
 
         lib.tvm_emulator_send_internal_message.restype = ctypes.c_char_p
-        lib.tvm_emulator_send_internal_message.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint]
+        lib.tvm_emulator_send_internal_message.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint64]
 
         lib.tvm_emulator_destroy.restype = None
         lib.tvm_emulator_destroy.argtypes = [ctypes.c_void_p]

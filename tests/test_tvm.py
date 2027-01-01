@@ -1,4 +1,5 @@
 from pytvm.tvm_emulator.tvm_emulator import TvmEmulator
+from pytvm.utils import DEFAULT_CONFIG_BOC
 from pytoniq_core import Address, Cell, begin_cell
 
 
@@ -50,3 +51,13 @@ def test_tvm_12_ldstdaddr():
 
     assert result['vm_exit_code'] == 0
     assert result['stack'][0].load_address() == address
+
+
+def test_balance_is_64_bit():
+    # DROP; BALANCE; FIRST
+    code = begin_cell().store_bytes(bytes.fromhex('30f8276f10')).end_cell()
+    emulator = TvmEmulator(code, Cell.empty())
+    config = Cell.one_from_boc(DEFAULT_CONFIG_BOC)
+    assert emulator.set_c7('EQCPCZU37-aComPLgaQBcOkevn4x5GJHSfZsFt6eF9DpHcw4', 1700000000, 5 * 10 ** 9, '00' * 32, config)
+
+    assert emulator.run_get_method('balance', [])['stack'] == [5 * 10 ** 9]
