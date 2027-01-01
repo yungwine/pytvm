@@ -73,6 +73,10 @@ asyncio.run(main())
 
 Complete scripts are in the [examples](https://github.com/yungwine/pytvm/tree/master/examples) folder.
 
+## License
+
+pytvm is available under the [MIT License](https://github.com/yungwine/pytvm/blob/master/LICENSE). The emulator library inside the wheels is built from the [TON repository](https://github.com/ton-blockchain/ton) and is distributed under the licenses of that repository.
+
 ## Donation
 
 TON wallet: `EQBvW8Z5huBkMJYdnfAEM5JqTNkuWX3diqYENkWsIL0XggGG`
