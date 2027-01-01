@@ -19,7 +19,7 @@ class TransactionEmulator:
         """
         :param engine: TVM Engine
         :param config: blockchain config boc or Cell, if None - default config will be used
-        :param verbosity_level:  Verbosity level of VM log. 0 - log truncated to last 256 characters. 1 - unlimited length log. 2 - for each command prints its cell hash and offset. 3 - for each command log prints all stack values.
+        :param verbosity_level:  Verbosity level of VM log. 0 - log truncated to last 256 characters. 1 - unlimited length log. 2 - for each command prints its cell hash and offset. 3 - for each command prints remaining gas. 4 - for each command prints all stack values.
         """
         if engine is None:
             from ..engine import EmulatorEngineC
