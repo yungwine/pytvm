@@ -15,3 +15,6 @@ class BlockchainApi(ABC):
     @abstractmethod
     async def get_libraries(self, library_list: typing.List[typing.Union[bytes, str]]) -> typing.Dict[str, typing.Optional[Cell]]:
         ...
+
+    async def get_prev_blocks_info(self, block: BlockIdExt) -> typing.Optional[Cell]:
+        return None
