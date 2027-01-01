@@ -103,7 +103,7 @@ class TraceEmulator:
         find_libs(message.init.serialize(), libs) if message.init is not None else None
         to_update = []
         for lib in libs:
-            if lib in self.libs:
+            if lib.hex() in self.libs or lib in to_update:
                 continue
             to_update.append(lib)
         if to_update:

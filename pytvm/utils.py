@@ -1,7 +1,8 @@
 import base64
-from typing import Union
+from typing import Callable, Union
 
-from pytoniq_core import Cell
+from pytoniq_core import Cell, CellTypes, MessageAny, Slice
+from pytoniq_core.boc.hashmap.parse import deserialize_hml
 from pytoniq_core.crypto.crc import crc16
 
 
@@ -14,6 +15,89 @@ def cell_to_b64(cell: Union[Cell, bytes]) -> bytes:
 
 def b64_to_cell(b64: bytes) -> Cell:
     return Cell.one_from_boc(base64.b64decode(b64))
+
+
+# The emulator aborts the process on malformed cells, so they are rejected before the call
+def check_ordinary_cell(cell: Union[Cell, bytes], name: str) -> None:
+    if cell is None:
+        raise ValueError(f'{name} is required')
+    if not isinstance(cell, Cell):
+        try:
+            cell = b64_to_cell(cell)
+        except Exception:
+            return
+    if cell.type_ != CellTypes.ordinary:
+        raise ValueError(f'{name} must be an ordinary cell')
+
+
+def has_exotic_body(message: Union[Cell, bytes]) -> bool:
+    if not isinstance(message, Cell):
+        try:
+            message = b64_to_cell(message)
+        except Exception:
+            return False
+    if not message.refs or message.refs[-1].type_ == CellTypes.ordinary:
+        return False
+    try:
+        return MessageAny.deserialize(message.begin_parse()).body.type_ != CellTypes.ordinary
+    except Exception:
+        return True
+
+
+def _check_dict(
+        cell: Cell,
+        key_length: int,
+        check_value: Callable[[int, Slice], None] = lambda key, value: None,
+        prefix: str = ''
+) -> None:
+    if cell.type_ != CellTypes.ordinary:
+        raise ValueError('dictionary contains an exotic cell')
+    cs = cell.begin_parse()
+    label_length, label = deserialize_hml(cs, key_length)
+    if label_length > key_length:
+        raise ValueError('dictionary label is too long')
+    prefix += label.to01()
+    key_length -= label_length
+    if key_length == 0:
+        check_value(int(prefix, 2), cs)
+        return
+    if cs.remaining_bits != 0 or cs.remaining_refs != 2:
+        raise ValueError('dictionary fork is malformed')
+    for bit in '01':
+        _check_dict(cs.load_ref(), key_length - 1, check_value, prefix + bit)
+
+
+def check_config(config: Union[Cell, bytes]) -> None:
+    if config is None:
+        raise ValueError('config is required')
+    if not isinstance(config, Cell):
+        try:
+            config = b64_to_cell(config)
+        except Exception:
+            return
+    if config.level_mask.mask != 0:
+        return
+
+    def check_param(param: int, value: Slice):
+        if value.remaining_bits != 0 or value.remaining_refs != 1:
+            raise ValueError(f'param {param} must be a single reference')
+        cell = value.load_ref()
+        if cell.type_ != CellTypes.ordinary:
+            raise ValueError(f'param {param} is an exotic cell')
+        if param == 18:
+            _check_dict(cell, 32)
+        elif param in (12, 31):
+            cs = cell.begin_parse()
+            non_empty = cs.load_bit()
+            if cs.remaining_bits != 0 or cs.remaining_refs != non_empty:
+                raise ValueError(f'param {param} is malformed')
+            if non_empty:
+                _check_dict(cs.load_ref(), 32 if param == 12 else 256)
+
+    try:
+        _check_dict(config, 32, check_param)
+    except Exception as e:
+        raise ValueError(f'invalid config: {e}') from e
 
 
 def get_method_id(method: str):

@@ -1,3 +1,5 @@
+import pytest
+
 from pytvm.tvm_emulator.tvm_emulator import TvmEmulator
 from pytvm.utils import DEFAULT_CONFIG_BOC
 from pytoniq_core import Address, Cell, begin_cell
@@ -74,3 +76,52 @@ def test_default_config_supports_tvm_12():
 
     assert result['vm_exit_code'] == 0
     assert result['stack'][0].load_address() == address
+
+
+LIBRARY_CELL = Cell(begin_cell().store_uint(2, 8).store_bytes(b'\xab' * 32).end_cell().bits, [], 2)
+
+
+@pytest.mark.parametrize('code', [None, b'garbage'])
+def test_invalid_code(code):
+    with pytest.raises(ValueError):
+        TvmEmulator(code, Cell.empty())
+
+
+@pytest.mark.parametrize('config', [Cell.empty(), LIBRARY_CELL])
+def test_invalid_config(config):
+    emulator = TvmEmulator(Cell.empty(), Cell.empty())
+    with pytest.raises(ValueError):
+        emulator.set_c7('0:' + '00' * 32, 1700000000, 1, '00' * 32, config)
+
+
+@pytest.mark.parametrize('cell', [None, LIBRARY_CELL])
+def test_invalid_input_cells(cell):
+    emulator = TvmEmulator(Cell.empty(), Cell.empty())
+    with pytest.raises(ValueError):
+        emulator.raw_run_get_method(0, cell)
+    with pytest.raises(ValueError):
+        emulator.send_external_message(cell)
+    with pytest.raises(ValueError):
+        emulator.send_internal_message(cell, 1)
+
+
+def test_failed_internal_message():
+    # THROW 255
+    code = begin_cell().store_bytes(bytes.fromhex('f2c0ff')).end_cell()
+    result = TvmEmulator(code, Cell.empty()).send_internal_message(Cell.empty(), 1)
+
+    assert result['success']
+    assert result['vm_exit_code'] == 255
+    assert result['actions'] == []
+
+
+def test_responses_are_freed(monkeypatch):
+    emulator = TvmEmulator(Cell.empty(), Cell.empty())
+    destroy = emulator.engine.lib.string_destroy
+    freed = []
+    monkeypatch.setattr(emulator.engine.lib, 'string_destroy', lambda p: (freed.append(p), destroy(p)))
+
+    emulator.run_get_method(0, [])
+    emulator.send_internal_message(Cell.empty(), 1)
+
+    assert len(freed) == 2 and all(freed)

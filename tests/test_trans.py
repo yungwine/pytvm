@@ -1,8 +1,13 @@
+import asyncio
 import time
 
-from pytoniq_core import Cell
+import pytest
+from pytoniq_core import (
+    Address, Cell, CurrencyCollection, HashMap, InternalMsgInfo, MessageAny, StateInit, begin_cell
+)
 
-from pytvm.transaction_emulator import TransactionEmulator
+from pytvm.transaction_emulator import BlockchainApi, TraceEmulator, TransactionEmulator
+from pytvm.utils import DEFAULT_CONFIG_BOC
 
 
 def test_emulator():
@@ -15,3 +20,63 @@ def test_emulator():
 
     assert result['success']
     assert result['transaction'].description.compute_ph.exit_code == 0
+
+
+@pytest.mark.parametrize('config', [b'garbage', Cell.empty()])
+def test_invalid_config(config):
+    with pytest.raises(ValueError):
+        TransactionEmulator(config)
+
+
+@pytest.mark.parametrize('param', [12, 18, 31])
+def test_invalid_config_param(param):
+    config = HashMap.parse(Cell.one_from_boc(DEFAULT_CONFIG_BOC).begin_parse(), 32)
+    dict_ = HashMap(32, value_serializer=lambda src, dest: dest.store_ref(src))
+    dict_.map = {k: v.load_ref() for k, v in config.items()}
+    dict_.map[param] = begin_cell().store_uint(0, 100).end_cell()
+    with pytest.raises(ValueError):
+        TransactionEmulator(dict_.serialize())
+
+
+def test_exotic_message_body():
+    library = Cell(begin_cell().store_uint(2, 8).store_bytes(b'\xab' * 32).end_cell().bits, [], 2)
+    address = Address((0, b'\x11' * 32))
+    info = InternalMsgInfo(True, True, False, address, address, CurrencyCollection(10 ** 9), 0, 0, 0, 0)
+    account = begin_cell().store_ref(begin_cell().store_bit(0).end_cell()).store_uint(0, 320).end_cell()
+
+    def message(body_in_ref):
+        return begin_cell().store_cell(info.serialize()).store_bit(0).store_bit(body_in_ref).store_ref(library).end_cell()
+
+    result = TransactionEmulator().emulate_transaction(account, message(1))
+    assert not result['success']
+    assert result['error'] == 'Message body is an exotic cell'
+    assert TransactionEmulator().emulate_transaction(account, message(0))['success']
+
+
+def test_trace_requests_library_once():
+    library = Cell(begin_cell().store_uint(2, 8).store_bytes(b'\xab' * 32).end_cell().bits, [], 2)
+    requests = []
+
+    class Api(BlockchainApi):
+        last_mc_block = None
+
+        async def raw_get_account_state(self, address, block=None, *args, **kwargs):
+            return None, None
+
+        async def get_libraries(self, library_list):
+            requests.append(library_list)
+            return {lib.hex(): Cell.empty() for lib in library_list}
+
+    init = StateInit(code=library, data=library)
+    address = Address((0, init.serialize().hash))
+    info = InternalMsgInfo(True, True, False, address, address, CurrencyCollection(10 ** 9), 0, 0, 0, 0)
+    message = MessageAny(info=info, init=init, body=Cell.empty())
+    trace = TraceEmulator(Api(), TransactionEmulator())
+
+    async def emulate():
+        await trace.emulate(message)
+        await trace.emulate(message)
+
+    asyncio.run(emulate())
+
+    assert requests == [[b'\xab' * 32]]
