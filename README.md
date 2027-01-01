@@ -8,49 +8,74 @@
 
 > :warning: **WARNING: The pytvm library is currently in active development. Features and functionality may change frequently. Please keep this in mind when using this library.**
 
-**pytvm** - is a Python bindings to C++ TON Virtual Machine (TVM) emulator. **pytvm** allows you:
+**pytvm** is a Python binding to the C++ TON Virtual Machine (TVM) emulator. It lets you:
 
-* Run Get-Methods locally (for trustless and fast data retrieval)
-* Emulate messages (`Internal` and `External`)
-* Emulate transactions
-* Emulate transactions traces
-
-## Usage
-
-Find examples in the [examples](examples/) folder.
+* Run get methods locally, for trustless and fast data retrieval
+* Emulate internal and external messages
+* Emulate transactions with all their phases
+* Emulate traces: a message and every transaction it causes
 
 ## Installation
 
-### From PyPi
-
 ```commandline
-pip install pytvm 
+pip install pytvm
 ```
 
-### From source
-Currently, **pytvm** compatible with Python 3.9 and newer on platforms:
-* Linux (x86_64, glibc 2.35 or newer)
-* Windows (x86_64)
-* MacOS 15 or newer (x86_64, arm64)
+Wheels include the emulator and work with Python 3.9 and newer on:
 
-If your system is not compatible with the pre-built wheels, you can install **pytvm** from source:
+| Platform | Architecture | Requirements |
+|---|---|---|
+| Linux | x86_64, arm64 | glibc 2.35 or newer: Ubuntu 22.04, Debian 12 |
+| macOS | arm64, x86_64 | macOS 15 or newer |
+| Windows | x86_64 | |
 
-1) Compile `emulator` target TON Blockchain [repo](https://github.com/ton-blockchain/ton) or download `libemulator` binaries from
-[latest release](https://github.com/ton-blockchain/ton/releases/latest).
-2) Install **pytvm** from source:
+On other systems you need your own build of the emulator, see [Installation](https://github.com/yungwine/pytvm/blob/master/docs/installation.md).
 
-    ```commandline
-    pip install pytvm
-    ```
+## Quick start
 
-3) Create engine providing path to `libemulator` binaries to `EmulatorEngineC`:
+Run a get method of a contract from its code and data:
 
 ```python
-from pytvm.engine import EmulatorEngineC
-from pytvm.transaction_emulator import TransactionEmulator
-engine = EmulatorEngineC('path/to/libemulator.so')
-emulator = TransactionEmulator(engine=engine)
+from pytoniq_core import Cell, begin_cell
+from pytvm.tvm_emulator import TvmEmulator
+
+code = Cell.one_from_boc('te6ccgEBBAEAPQABFP8A9KQT9LzyyAsBAgFiAgMAPND4kfJA1ywj9DsnfPK/0x/R7UTQ0x/RoMjLH8ntVAARoTQx2omhpj+j')
+data = begin_cell().store_uint(5, 32).end_cell()
+
+emulator = TvmEmulator(code, data)
+result = emulator.run_get_method('counter', [])
+print(result['stack'])
 ```
+
+This prints `[5]`.
+
+With [pytoniq](https://github.com/yungwine/pytoniq) you can run get methods of contracts from the network. It downloads the account state, checks the proofs and executes the method locally:
+
+```python
+import asyncio
+from pytoniq import LiteBalancer
+
+
+async def main():
+    async with LiteBalancer.from_mainnet_config(trust_level=1) as client:
+        print(await client.run_get_method_local('EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs', 'get_jetton_data', []))
+
+asyncio.run(main())
+```
+
+## Documentation
+
+* [Get methods and messages](https://github.com/yungwine/pytvm/blob/master/docs/tvm-emulator.md): `TvmEmulator`
+* [Transactions](https://github.com/yungwine/pytvm/blob/master/docs/transactions.md): `TransactionEmulator`
+* [Traces](https://github.com/yungwine/pytvm/blob/master/docs/traces.md): `TraceEmulator`, including a jetton transfer
+* [Settings](https://github.com/yungwine/pytvm/blob/master/docs/settings.md): network config, libraries, previous blocks and logs
+* [Installation](https://github.com/yungwine/pytvm/blob/master/docs/installation.md): your own emulator build, other versions, running the tests
+
+Complete scripts are in the [examples](https://github.com/yungwine/pytvm/tree/master/examples) folder.
+
+## License
+
+pytvm is available under the [MIT License](https://github.com/yungwine/pytvm/blob/master/LICENSE). The emulator library inside the wheels is built from the [TON repository](https://github.com/ton-blockchain/ton) and is distributed under the licenses of that repository.
 
 ## Donation
 
