@@ -45,7 +45,7 @@ setuptools.setup(
     py_modules=["pytvm"],
     cmdclass={'bdist_wheel': bdist_wheel},
     install_requires=[
-        "pytoniq-core>=0.1.31",
+        "pytoniq-core>=0.1.34",
     ],
     distclass=BinaryDistribution
 )
