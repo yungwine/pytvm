@@ -2,6 +2,7 @@ import typing
 
 from .transaction_emulator import TransactionEmulator
 from .blockchain_api import BlockchainApi
+from .prev_blocks import get_prev_blocks_info
 
 from pytoniq_core import Cell, Builder, MessageAny, ShardAccount, Address, HashMap, Transaction, begin_cell, BlockIdExt
 
@@ -51,13 +52,15 @@ class TraceEmulator:
             api: BlockchainApi,
             transaction_emulator: TransactionEmulator,
             limit: int = 100,
-            block: BlockIdExt = None
+            block: BlockIdExt = None,
+            prev_blocks_info: bool = True
     ):
         """
         :param api: blockchain api like pytoniq's LiteBalancer or LiteClient
         :param transaction_emulator: Transaction Emulator instance, can be reused
         :param limit: trace recursion limit
         :param block: block take states for accounts from. If None, last masterchain block will be used
+        :param prev_blocks_info: load previous blocks info from api, if False - the one set in transaction_emulator is used
         """
         self.api = api
         self.transaction_emulator = transaction_emulator
@@ -66,6 +69,7 @@ class TraceEmulator:
         self.counter = 0
         self.limit = limit
         self.block = block or api.last_mc_block
+        self.load_prev_blocks_info = prev_blocks_info
 
     def update_set_libs(self):
         def value_serializer(src: Cell, dest: Builder):
@@ -110,7 +114,12 @@ class TraceEmulator:
             self.libs |= await self.api.get_libraries(to_update)
             self.update_set_libs()
 
-        # todo: self.transaction_emulator.set_prev_blocks_info(await self.api.get_prev_blocks_info())
+        if self.load_prev_blocks_info:
+            prev_blocks_info = await get_prev_blocks_info(self.api, self.block)
+            if prev_blocks_info is not None:
+                self.transaction_emulator.set_prev_blocks_info(prev_blocks_info)
+            self.load_prev_blocks_info = False
+
         if sh is not None:
             res = self.transaction_emulator.emulate_transaction(sh.cell, message.serialize())
         else:

@@ -30,6 +30,9 @@ class EmulatorEngineC(EmulatorEngine):
         lib.transaction_emulator_set_config.restype = ctypes.c_bool
         lib.transaction_emulator_set_config.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
 
+        lib.transaction_emulator_set_config_object.restype = ctypes.c_bool
+        lib.transaction_emulator_set_config_object.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+
         lib.transaction_emulator_set_libs.restype = ctypes.c_bool
         lib.transaction_emulator_set_libs.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
 
@@ -51,6 +54,15 @@ class EmulatorEngineC(EmulatorEngine):
         lib.emulator_set_verbosity_level.restype = ctypes.c_bool
         lib.emulator_set_verbosity_level.argtypes = [ctypes.c_int]
 
+        lib.emulator_version.restype = ctypes.c_void_p
+        lib.emulator_version.argtypes = []
+
+        lib.emulator_config_create.restype = ctypes.c_void_p
+        lib.emulator_config_create.argtypes = [ctypes.c_char_p]
+
+        lib.emulator_config_destroy.restype = None
+        lib.emulator_config_destroy.argtypes = [ctypes.c_void_p]
+
         lib.tvm_emulator_create.restype = ctypes.c_void_p
         lib.tvm_emulator_create.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]
 
@@ -59,6 +71,9 @@ class EmulatorEngineC(EmulatorEngine):
 
         lib.tvm_emulator_set_c7.restype = ctypes.c_bool
         lib.tvm_emulator_set_c7.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint, ctypes.c_uint64, ctypes.c_char_p, ctypes.c_char_p]
+
+        lib.tvm_emulator_set_config_object.restype = ctypes.c_bool
+        lib.tvm_emulator_set_config_object.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
 
         lib.tvm_emulator_set_prev_blocks_info.restype = ctypes.c_bool
         lib.tvm_emulator_set_prev_blocks_info.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
@@ -110,6 +125,9 @@ class EmulatorEngineC(EmulatorEngine):
     def transaction_emulator_set_config(self, emulator, config_boc: bytes) -> bool:
         return self.lib.transaction_emulator_set_config(emulator, config_boc)
 
+    def transaction_emulator_set_config_object(self, emulator, config) -> bool:
+        return self.lib.transaction_emulator_set_config_object(emulator, config)
+
     def transaction_emulator_set_libs(self, emulator, libraries_boc: bytes) -> bool:
         return self.lib.transaction_emulator_set_libs(emulator, libraries_boc)
 
@@ -131,6 +149,15 @@ class EmulatorEngineC(EmulatorEngine):
     def emulator_set_verbosity_level(self, verbosity_level: int) -> bool:
         return self.lib.emulator_set_verbosity_level(verbosity_level)
 
+    def emulator_version(self) -> dict:
+        return self._load_json(self.lib.emulator_version())
+
+    def emulator_config_create(self, config_boc: bytes):
+        return self.lib.emulator_config_create(config_boc)
+
+    def emulator_config_destroy(self, config):
+        self.lib.emulator_config_destroy(config)
+
     def tvm_emulator_create(self, code_boc: bytes, data_boc: bytes, verbosity_level: int):
         return self.lib.tvm_emulator_create(code_boc, data_boc, verbosity_level)
 
@@ -139,6 +166,9 @@ class EmulatorEngineC(EmulatorEngine):
 
     def tvm_emulator_set_c7(self, emulator, address: bytes, unixtime: int, balance: int, rand_seed_hex: bytes, config_boc: bytes) -> bool:
         return self.lib.tvm_emulator_set_c7(emulator, address, unixtime, balance, rand_seed_hex, config_boc)
+
+    def tvm_emulator_set_config_object(self, emulator, config) -> bool:
+        return self.lib.tvm_emulator_set_config_object(emulator, config)
 
     def tvm_emulator_set_prev_blocks_info(self, emulator, prev_blocks_info_boc: bytes) -> bool:
         return self.lib.tvm_emulator_set_prev_blocks_info(emulator, prev_blocks_info_boc)

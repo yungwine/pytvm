@@ -28,6 +28,10 @@ class EmulatorEngine(ABC):
         ...
 
     @abstractmethod
+    def transaction_emulator_set_config_object(self, emulator, config) -> bool:
+        ...
+
+    @abstractmethod
     def transaction_emulator_set_libs(self, emulator, libraries_boc: bytes) -> bool:
         ...
 
@@ -55,6 +59,18 @@ class EmulatorEngine(ABC):
         ...
 
     @abstractmethod
+    def emulator_version(self) -> dict:
+        ...
+
+    @abstractmethod
+    def emulator_config_create(self, config_boc: bytes):
+        ...
+
+    @abstractmethod
+    def emulator_config_destroy(self, config):
+        ...
+
+    @abstractmethod
     def tvm_emulator_create(self, code_boc: bytes, data_boc: bytes, verbosity_level: int):
         ...
 
@@ -64,6 +80,10 @@ class EmulatorEngine(ABC):
 
     @abstractmethod
     def tvm_emulator_set_c7(self, emulator, address: bytes, unixtime: int, balance: int, rand_seed_hex: bytes, config_boc: bytes) -> bool:
+        ...
+
+    @abstractmethod
+    def tvm_emulator_set_config_object(self, emulator, config) -> bool:
         ...
 
     @abstractmethod

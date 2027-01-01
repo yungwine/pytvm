@@ -1,5 +1,6 @@
 import typing
 
+from ..config import EmulatorConfig
 from ..engine import EmulatorEngine
 from ..utils import cell_to_b64, get_method_id, b64_to_cell, check_config, check_ordinary_cell
 
@@ -41,10 +42,16 @@ class TvmEmulator:
             raise ValueError('libraries are required')
         return self.engine.tvm_emulator_set_libraries(self.emulator, cell_to_b64(libraries))
 
-    def set_c7(self, address: str, unixtime: int, balance: int, rand_seed_hex: str, config: Cell):
+    def set_c7(self, address: str, unixtime: int, balance: int, rand_seed_hex: str, config: Union[Cell, EmulatorConfig]):
+        if isinstance(config, EmulatorConfig):
+            return self.set_c7(address, unixtime, balance, rand_seed_hex, None) and self.set_config(config)
         if config is not None:
             check_config(config)
         return self.engine.tvm_emulator_set_c7(self.emulator, address.encode(), unixtime, balance, rand_seed_hex.encode(), cell_to_b64(config))
+
+    def set_config(self, config: EmulatorConfig):
+        self.config = config
+        return self.engine.tvm_emulator_set_config_object(self.emulator, config.pointer)
 
     def set_prev_blocks_info(self, prev_blocks_info: Cell):
         if prev_blocks_info is not None:
