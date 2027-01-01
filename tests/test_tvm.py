@@ -1,5 +1,6 @@
 from pytvm.tvm_emulator.tvm_emulator import TvmEmulator
-from pytoniq_core import Cell
+from pytvm.utils import DEFAULT_CONFIG_BOC
+from pytoniq_core import Address, Cell, begin_cell
 
 
 def test_emulator():
@@ -38,3 +39,38 @@ def test_emulator():
     assert result['vm_exit_code'] == 0
     assert result['accepted']
     assert len(result['actions']) == 0
+
+
+def test_tvm_12_ldstdaddr():
+    address = Address('EQCPCZU37-aComPLgaQBcOkevn4x5GJHSfZsFt6eF9DpHcw4')
+    # DROP; PUSH c4; CTOS; LDSTDADDR; ENDS
+    code = begin_cell().store_bytes(bytes.fromhex('30ed44d0fa48d1')).end_cell()
+    data = begin_cell().store_address(address).end_cell()
+
+    result = TvmEmulator(code, data).run_get_method('get_owner', [])
+
+    assert result['vm_exit_code'] == 0
+    assert result['stack'][0].load_address() == address
+
+
+def test_balance_is_64_bit():
+    # DROP; BALANCE; FIRST
+    code = begin_cell().store_bytes(bytes.fromhex('30f8276f10')).end_cell()
+    emulator = TvmEmulator(code, Cell.empty())
+    config = Cell.one_from_boc(DEFAULT_CONFIG_BOC)
+    assert emulator.set_c7('EQCPCZU37-aComPLgaQBcOkevn4x5GJHSfZsFt6eF9DpHcw4', 1700000000, 5 * 10 ** 9, '00' * 32, config)
+
+    assert emulator.run_get_method('balance', [])['stack'] == [5 * 10 ** 9]
+
+
+def test_default_config_supports_tvm_12():
+    address = Address('EQCPCZU37-aComPLgaQBcOkevn4x5GJHSfZsFt6eF9DpHcw4')
+    # DROP; PUSH c4; CTOS; LDSTDADDR; ENDS
+    code = begin_cell().store_bytes(bytes.fromhex('30ed44d0fa48d1')).end_cell()
+    emulator = TvmEmulator(code, begin_cell().store_address(address).end_cell())
+    assert emulator.set_c7(address.to_str(), 1700000000, 10 ** 9, '00' * 32, Cell.one_from_boc(DEFAULT_CONFIG_BOC))
+
+    result = emulator.run_get_method('get_owner', [])
+
+    assert result['vm_exit_code'] == 0
+    assert result['stack'][0].load_address() == address

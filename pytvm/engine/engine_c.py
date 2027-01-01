@@ -1,9 +1,8 @@
-import os.path
-
-from .engine import EmulatorEngine
-
 import ctypes
 import json
+from importlib import resources
+
+from .engine import EmulatorEngine
 
 
 class EmulatorEngineC(EmulatorEngine):
@@ -20,7 +19,7 @@ class EmulatorEngineC(EmulatorEngine):
         lib.transaction_emulator_set_unixtime.argtypes = [ctypes.c_void_p, ctypes.c_uint]
 
         lib.transaction_emulator_set_lt.restype = ctypes.c_bool
-        lib.transaction_emulator_set_lt.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        lib.transaction_emulator_set_lt.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
 
         lib.transaction_emulator_set_rand_seed.restype = ctypes.c_bool
         lib.transaction_emulator_set_rand_seed.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
@@ -59,13 +58,13 @@ class EmulatorEngineC(EmulatorEngine):
         lib.tvm_emulator_set_libraries.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
 
         lib.tvm_emulator_set_c7.restype = ctypes.c_bool
-        lib.tvm_emulator_set_c7.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_char_p, ctypes.c_char_p]
+        lib.tvm_emulator_set_c7.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint, ctypes.c_uint64, ctypes.c_char_p, ctypes.c_char_p]
 
         lib.tvm_emulator_set_prev_blocks_info.restype = ctypes.c_bool
         lib.tvm_emulator_set_prev_blocks_info.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
 
         lib.tvm_emulator_set_gas_limit.restype = ctypes.c_bool
-        lib.tvm_emulator_set_gas_limit.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.tvm_emulator_set_gas_limit.argtypes = [ctypes.c_void_p, ctypes.c_int64]
 
         lib.tvm_emulator_set_debug_enabled.restype = ctypes.c_bool
         lib.tvm_emulator_set_debug_enabled.argtypes = [ctypes.c_void_p, ctypes.c_bool]
@@ -77,7 +76,7 @@ class EmulatorEngineC(EmulatorEngine):
         lib.tvm_emulator_send_external_message.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
 
         lib.tvm_emulator_send_internal_message.restype = ctypes.c_char_p
-        lib.tvm_emulator_send_internal_message.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint]
+        lib.tvm_emulator_send_internal_message.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint64]
 
         lib.tvm_emulator_destroy.restype = None
         lib.tvm_emulator_destroy.argtypes = [ctypes.c_void_p]
@@ -155,11 +154,10 @@ class EmulatorEngineC(EmulatorEngine):
 
     @classmethod
     def default(cls, verbosity_level: int = 0):
-        import pkg_resources
-        files = pkg_resources.resource_listdir('pytvm', f'engine/')
-        for f in files:
-            if f.startswith('libemulator'):
-                res = cls(os.path.join(pkg_resources.resource_filename('pytvm', f'engine/'), f))
+        for file in resources.files('pytvm.engine').iterdir():
+            if file.name.startswith('libemulator'):
+                with resources.as_file(file) as path:
+                    res = cls(str(path))
                 res.emulator_set_verbosity_level(verbosity_level)
                 return res
         raise ImportError('No emulator binaries found: install from source')
