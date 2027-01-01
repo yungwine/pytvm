@@ -2,133 +2,139 @@ name: Build and upload to PyPI
 
 on:
   workflow_dispatch:
+  pull_request:
   push:
     tags:
      - v*
 
+env:
+  # ton-blockchain/ton release with libemulator binaries for all platforms below
+  TON_VERSION: v2026.11
+
 jobs:
   build_wheels:
-    name: Build wheels on ${{ matrix.os }} with Python ${{ matrix.python-version }}
+    name: Build wheel for ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-13, macos-14]
-        python-version: ["3.9", "3.10", "3.11"]
         include:
           - os: ubuntu-latest
             file: libemulator-linux-x86_64.so
-#          - os: windows-2019
-#            file: libemulator.dll
+            platform: linux_x86_64
           - os: windows-latest
             file: libemulator.dll
-          - os: macos-13
+            platform: win_amd64
+          - os: macos-15-intel
             file: libemulator-mac-x86-64.dylib
-          - os: macos-14
+            platform: macosx_15_0_x86_64
+          - os: macos-15
             file: libemulator-mac-arm64.dylib
+            platform: macosx_15_0_arm64
+    defaults:
+      run:
+        shell: bash
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
-      - name: Download prebuilt  # https://github.com/disintar/tonpy/blob/main/.github/workflows/wheels.yml#L108
+      - name: Download prebuilt emulator
         run: |
-          curl -Lo ./pytvm/engine/${{ matrix.file }} https://github.com/ton-blockchain/ton/releases/latest/download/${{ matrix.file }}
+          curl -fsSL --retry 3 -o ./pytvm/engine/${{ matrix.file }} https://github.com/ton-blockchain/ton/releases/download/$TON_VERSION/${{ matrix.file }}
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v4
-        if: (matrix.os != 'macos-14') || (matrix.python-version != '3.9')
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Build wheel
+        run: |
+          python -m pip install build
+          python -m build --wheel -C--build-option=--plat-name=${{ matrix.platform }}
+
+      - name: Repair wheel
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install auditwheel
+          python -m auditwheel repair dist/*.whl --plat manylinux_2_35_x86_64 -w wheelhouse
+          rm dist/*.whl
+          mv wheelhouse/*.whl dist/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.platform }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  test_wheels:
+    name: Test wheel on ${{ matrix.os }} with Python ${{ matrix.python-version }}
+    needs: build_wheels
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-15-intel, macos-15]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+        include:
+          - os: ubuntu-22.04
+            python-version: "3.9"
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Set up Python ${{ matrix.python-version }}
-        run: |
-          brew install python@3.9
-        if: (matrix.os == 'macos-14') && (matrix.python-version == '3.9')
-
-      - name: Install libs on MacOs14
-        run: |
-          brew install secp256k1 libsodium
-        if: matrix.os == 'macos-14'
-
-      - name: Test and build wheels
-        if: matrix.os != 'windows-latest'
-        run: |
-          python${{ matrix.python-version }} -m pip install --upgrade pip
-          python${{ matrix.python-version }} -m pip install -r requirements.txt
-          python${{ matrix.python-version }} -m pip install wheel pytest build==1.0.3
-          pytest
-          python${{ matrix.python-version }} -m build --wheel --sdist
-      - name: Build wheels on windows
-        if: matrix.os == 'windows-latest'
-        run: |
-          python3 -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install wheel pytest build==1.0.3
-          pytest
-          python3 -m build --wheel --sdist
-
-      - name: Patch MacOs14 wheelnames
-        if: matrix.os == 'macos-14'
-        run: |
-          brew install rename
-          rename 's/universal2/arm64/' dist/*
-
-      - name: Patch MacOs13 wheelnames
-        if: matrix.os == 'macos-13' # todo check arch, not os
-        run: |
-          brew install rename
-          rename 's/universal2/x86_64/' dist/*
-
-      - name: Repair wheels
-        if: runner.os == 'Linux'
-        run: |
-          ls dist
-          export FILE=$(pwd)/dist/$(ls dist | grep .whl)
-          
-          pip install auditwheel
-          python3 -m auditwheel show $FILE
-          python3 -m auditwheel repair $FILE --plat manylinux_2_27_x86_64
-
-      - uses: actions/upload-artifact@v4
-        if: runner.os != 'Linux'
+      - uses: actions/download-artifact@v8
         with:
-          path: ./dist/*.whl
+          pattern: dist-*
+          path: dist
           merge-multiple: true
 
-      - uses: actions/upload-artifact@v4
-        if: runner.os == 'Linux'
-        with:
-          path: ./wheelhouse/*.whl
-          merge-multiple: true
+      - name: Test installed wheel
+        run: |
+          rm -rf pytvm  # test the wheel, not the sources
+          python -m pip install -r requirements.txt pytest
+          python -m pip install --no-index --no-deps --find-links dist pytvm
+          python -m pytest
 
   build_sdist:
     name: Build source distribution
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
 
       - name: Build sdist
         run: |
-          python -m pip install --upgrade pip
-          pip install build==1.0.3
+          python -m pip install build
           python -m build --sdist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
+          name: dist-sdist
           path: dist/*.tar.gz
-          merge-multiple: true
+          if-no-files-found: error
 
   upload_pypi:
-    needs: [build_wheels, build_sdist]
+    needs: [build_wheels, test_wheels, build_sdist]
     runs-on: ubuntu-latest
-#    if: github.event_name == 'push' && startsWith(github.event.ref, 'refs/tags/')
+    # pull requests only build and test, they never publish
+    if: github.event_name != 'pull_request'
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
-          name: artifact
+          pattern: dist-*
           path: dist
+          merge-multiple: true
 
-      - uses: pypa/gh-action-pypi-publish@v1.4.2
+      - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           user: __token__
           password: ${{ secrets.PYPI_API_TOKEN }}

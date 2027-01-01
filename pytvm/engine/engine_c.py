@@ -1,9 +1,8 @@
-import os.path
-
-from .engine import EmulatorEngine
-
 import ctypes
 import json
+from importlib import resources
+
+from .engine import EmulatorEngine
 
 
 class EmulatorEngineC(EmulatorEngine):
@@ -155,11 +154,10 @@ class EmulatorEngineC(EmulatorEngine):
 
     @classmethod
     def default(cls, verbosity_level: int = 0):
-        import pkg_resources
-        files = pkg_resources.resource_listdir('pytvm', f'engine/')
-        for f in files:
-            if f.startswith('libemulator'):
-                res = cls(os.path.join(pkg_resources.resource_filename('pytvm', f'engine/'), f))
+        for file in resources.files('pytvm.engine').iterdir():
+            if file.name.startswith('libemulator'):
+                with resources.as_file(file) as path:
+                    res = cls(str(path))
                 res.emulator_set_verbosity_level(verbosity_level)
                 return res
         raise ImportError('No emulator binaries found: install from source')

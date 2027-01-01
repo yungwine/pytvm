@@ -28,10 +28,10 @@ pip install pytvm
 ```
 
 ### From source
-Currently, **pytvm** compatible with Python3.9 - Python3.11 on platforms:
-* Linux (x86_64)
+Currently, **pytvm** compatible with Python 3.9 and newer on platforms:
+* Linux (x86_64, glibc 2.35 or newer)
 * Windows (x86_64)
-* MacOS (x86_64, arm64)
+* MacOS 15 or newer (x86_64, arm64)
 
 If your system is not compatible with the pre-built wheels, you can install **pytvm** from source:
 

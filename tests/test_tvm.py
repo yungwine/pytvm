@@ -1,5 +1,5 @@
 from pytvm.tvm_emulator.tvm_emulator import TvmEmulator
-from pytoniq_core import Cell
+from pytoniq_core import Address, Cell, begin_cell
 
 
 def test_emulator():
@@ -38,3 +38,15 @@ def test_emulator():
     assert result['vm_exit_code'] == 0
     assert result['accepted']
     assert len(result['actions']) == 0
+
+
+def test_tvm_12_ldstdaddr():
+    address = Address('EQCPCZU37-aComPLgaQBcOkevn4x5GJHSfZsFt6eF9DpHcw4')
+    # DROP; PUSH c4; CTOS; LDSTDADDR; ENDS
+    code = begin_cell().store_bytes(bytes.fromhex('30ed44d0fa48d1')).end_cell()
+    data = begin_cell().store_address(address).end_cell()
+
+    result = TvmEmulator(code, data).run_get_method('get_owner', [])
+
+    assert result['vm_exit_code'] == 0
+    assert result['stack'][0].load_address() == address
