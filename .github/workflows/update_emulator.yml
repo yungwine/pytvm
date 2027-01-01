@@ -1,0 +1,67 @@
+name: Update emulator
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find new TON releases
+        id: releases
+        run: |
+          yq -o=json '.jobs.build_wheels.strategy.matrix.include | map(.file)' .github/workflows/build_wheels.yml > files.json
+          gh api 'repos/ton-blockchain/ton/releases?per_page=100' > releases.json
+          jq --arg current "$(cat TON_VERSION)" --slurpfile files files.json '
+            def version: ltrimstr("v") | split("[.-]"; null) | map(tonumber);
+            if $files[0] == [] then error("no emulator files in build_wheels.yml") else . end
+            | map(select((.draft or .prerelease | not) and (.tag_name | test("^v\\d+\\.\\d+(-\\d+)?$")))
+                | {tag: .tag_name, missing: ($files[0] - [.assets[].name])}
+                | select((.tag | version) > ($current | version)))
+            | sort_by(.tag | version)
+          ' releases.json > new.json
+          cat new.json
+          jq -r '"complete=\(map(select(.missing == []))[-1].tag // "")"' new.json >> "$GITHUB_OUTPUT"
+          jq -r '"incomplete=\(.[-1] | select(.missing != []).tag // "")"' new.json >> "$GITHUB_OUTPUT"
+
+      - name: Open pull request
+        if: steps.releases.outputs.complete
+        env:
+          TAG: ${{ steps.releases.outputs.complete }}
+        run: |
+          if [ -n "$(gh pr list --state all --head "ton-$TAG" --json number --jq '.[].number')" ]; then
+            exit
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "ton-$TAG"
+          echo "$TAG" > TON_VERSION
+          git commit -m "Update emulator to TON $TAG" TON_VERSION
+          git push --force origin "ton-$TAG"
+          gh pr create --title "Update emulator to TON $TAG" --reviewer "$GITHUB_REPOSITORY_OWNER" \
+            --body "https://github.com/ton-blockchain/ton/releases/tag/$TAG"
+
+      - name: Report missing binaries
+        if: steps.releases.outputs.incomplete
+        env:
+          TAG: ${{ steps.releases.outputs.incomplete }}
+        run: |
+          title="TON $TAG lacks emulator binaries"
+          titles=$(gh issue list --state all --limit 1000 --json title --jq '.[].title')
+          if grep -qxF "$title" <<< "$titles"; then
+            exit
+          fi
+          gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" \
+            --body "$(jq -r '.[-1].missing[] | "- `\(.)`"' new.json)"
